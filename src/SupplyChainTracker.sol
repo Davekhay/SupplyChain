@@ -14,8 +14,8 @@ pragma solidity ^0.8.20;
 
 // Layout of Functions:
 // constructor
-// receive function 
-// fallback function 
+// receive function
+// fallback function
 // external
 // public
 // internal
@@ -71,9 +71,9 @@ contract SupplyChainTracker is ERC721, AccessControl {
         ProductStatus status;
         address currentOwner;
         bool exists;
-        bool packageTampered;        // NEW: Tamper detection flag
-        uint256 tamperTimestamp;     // NEW: When tamper was detected
-        address tamperDetectedBy;    // NEW: Who detected the tamper
+        bool packageTampered; // NEW: Tamper detection flag
+        uint256 tamperTimestamp; // NEW: When tamper was detected
+        address tamperDetectedBy; // NEW: Who detected the tamper
     }
 
     struct Checkpoint {
@@ -83,8 +83,8 @@ contract SupplyChainTracker is ERC721, AccessControl {
         string location;
         string notes;
         int256 temperature; // in Celsius * 100 (25.50°C = 2550)
-        uint256 humidity;   // in Percentage * 100 (65.00% = 6500)
-        bool sealIntact;    // NEW: Security seal status (true = intact)
+        uint256 humidity; // in Percentage * 100 (65.00% = 6500)
+        bool sealIntact; // NEW: Security seal status (true = intact)
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -95,11 +95,11 @@ contract SupplyChainTracker is ERC721, AccessControl {
     bytes32 public constant RETAILER_ROLE = keccak256("RETAILER_ROLE");
 
     uint256 private s_tokenIdCounter;
-    
+
     mapping(uint256 tokenId => Product product) private s_products;
     mapping(uint256 tokenId => Checkpoint[] checkpoints) private s_productJourney;
     mapping(uint256 tokenId => bool authentic) private s_isAuthentic;
-    
+
     // Base URI for images (can be updated by admin)
     string private s_baseImageURI;
 
@@ -107,41 +107,20 @@ contract SupplyChainTracker is ERC721, AccessControl {
                                  EVENTS
     //////////////////////////////////////////////////////////////*/
     event ProductManufactured(
-        uint256 indexed tokenId, 
-        string productName, 
-        string batchNumber, 
-        address indexed manufacturer
+        uint256 indexed tokenId, string productName, string batchNumber, address indexed manufacturer
     );
-    
-    event StatusUpdated(
-        uint256 indexed tokenId, 
-        ProductStatus newStatus, 
-        address indexed updatedBy, 
-        string location
-    );
-    
+
+    event StatusUpdated(uint256 indexed tokenId, ProductStatus newStatus, address indexed updatedBy, string location);
+
     event ProductTransferred(
-        uint256 indexed tokenId, 
-        address indexed from, 
-        address indexed to, 
-        ProductStatus newStatus
+        uint256 indexed tokenId, address indexed from, address indexed to, ProductStatus newStatus
     );
-    
+
     event ProductDisputed(uint256 indexed tokenId, address indexed disputedBy, string reason);
-    
-    event PackageTampered(
-        uint256 indexed tokenId,
-        address indexed detectedBy,
-        uint256 timestamp,
-        string location
-    );
-    
-    event SealBroken(
-        uint256 indexed tokenId,
-        address indexed reportedBy,
-        uint256 timestamp,
-        string location
-    );
+
+    event PackageTampered(uint256 indexed tokenId, address indexed detectedBy, uint256 timestamp, string location);
+
+    event SealBroken(uint256 indexed tokenId, address indexed reportedBy, uint256 timestamp, string location);
 
     /*//////////////////////////////////////////////////////////////
                                MODIFIERS
@@ -155,9 +134,8 @@ contract SupplyChainTracker is ERC721, AccessControl {
 
     modifier onlySupplyChainRole() {
         if (
-            !hasRole(MANUFACTURER_ROLE, msg.sender) 
-            && !hasRole(DISTRIBUTOR_ROLE, msg.sender)
-            && !hasRole(RETAILER_ROLE, msg.sender)
+            !hasRole(MANUFACTURER_ROLE, msg.sender) && !hasRole(DISTRIBUTOR_ROLE, msg.sender)
+                && !hasRole(RETAILER_ROLE, msg.sender)
         ) {
             revert SupplyChainTracker__NotAuthorized();
         }
@@ -193,14 +171,15 @@ contract SupplyChainTracker is ERC721, AccessControl {
         int256 temperature,
         uint256 humidity
     ) external onlyRole(MANUFACTURER_ROLE) returns (uint256) {
-        if (humidity > 10000) {  // Max 100.00%
+        if (humidity > 10000) {
+            // Max 100.00%
             revert SupplyChainTracker__InvalidHumidity();
         }
-        
+
         uint256 newTokenId = ++s_tokenIdCounter;
-        
+
         _safeMint(msg.sender, newTokenId);
-        
+
         s_products[newTokenId] = Product({
             tokenId: newTokenId,
             productName: productName,
@@ -214,9 +193,9 @@ contract SupplyChainTracker is ERC721, AccessControl {
             tamperTimestamp: 0,
             tamperDetectedBy: address(0)
         });
-        
+
         s_isAuthentic[newTokenId] = true;
-        
+
         s_productJourney[newTokenId].push(
             Checkpoint({
                 actor: msg.sender,
@@ -229,9 +208,9 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 sealIntact: true
             })
         );
-        
+
         emit ProductManufactured(newTokenId, productName, batchNumber, msg.sender);
-        
+
         return newTokenId;
     }
 
@@ -258,9 +237,9 @@ contract SupplyChainTracker is ERC721, AccessControl {
         if (humidity > 10000) {
             revert SupplyChainTracker__InvalidHumidity();
         }
-        
+
         Product storage product = s_products[tokenId];
-        
+
         // Cannot update sold or disputed products
         if (product.status == ProductStatus.Sold) {
             revert SupplyChainTracker__ProductAlreadySold();
@@ -268,17 +247,17 @@ contract SupplyChainTracker is ERC721, AccessControl {
         if (product.status == ProductStatus.Disputed) {
             revert SupplyChainTracker__ProductDisputed();
         }
-        
+
         // Validate status transitions based on current role
         _validateStatusUpdate(msg.sender, product.status, newStatus);
-        
+
         product.status = newStatus;
-        
+
         // If seal is broken, emit event
         if (!sealIntact && !product.packageTampered) {
             emit SealBroken(tokenId, msg.sender, block.timestamp, location);
         }
-        
+
         s_productJourney[tokenId].push(
             Checkpoint({
                 actor: msg.sender,
@@ -291,7 +270,7 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 sealIntact: sealIntact
             })
         );
-        
+
         emit StatusUpdated(tokenId, newStatus, msg.sender, location);
     }
 
@@ -317,7 +296,7 @@ contract SupplyChainTracker is ERC721, AccessControl {
         if (to == address(0)) {
             revert SupplyChainTracker__InvalidRecipient();
         }
-        
+
         // Enforce supply chain flow based on roles and status
         if (hasRole(MANUFACTURER_ROLE, msg.sender)) {
             // Manufacturer can only send to Distributor
@@ -340,12 +319,12 @@ contract SupplyChainTracker is ERC721, AccessControl {
             // Retailer must use markAsSold() instead
             revert SupplyChainTracker__NotAuthorized();
         }
-        
+
         _transfer(msg.sender, to, tokenId);
-        
+
         s_products[tokenId].currentOwner = to;
         s_products[tokenId].status = newStatus;
-        
+
         s_productJourney[tokenId].push(
             Checkpoint({
                 actor: msg.sender,
@@ -358,7 +337,7 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 sealIntact: true
             })
         );
-        
+
         emit ProductTransferred(tokenId, msg.sender, to, newStatus);
     }
 
@@ -369,36 +348,36 @@ contract SupplyChainTracker is ERC721, AccessControl {
      * @param consumer The end consumer address
      * @param location Sale location
      */
-    function markAsSold(
-        uint256 tokenId,
-        address consumer,
-        string memory location
-    ) external productExists(tokenId) onlyRole(RETAILER_ROLE) {
+    function markAsSold(uint256 tokenId, address consumer, string memory location)
+        external
+        productExists(tokenId)
+        onlyRole(RETAILER_ROLE)
+    {
         if (ownerOf(tokenId) != msg.sender) {
             revert SupplyChainTracker__NotProductOwner();
         }
-        
+
         Product storage product = s_products[tokenId];
-        
+
         // Product must be at retailer before selling
         if (product.status != ProductStatus.AtRetailer) {
             revert SupplyChainTracker__InvalidStatusTransition();
         }
-        
+
         // Cannot sell disputed products
         if (product.status == ProductStatus.Disputed) {
             revert SupplyChainTracker__ProductDisputed();
         }
-        
+
         if (consumer == address(0)) {
             revert SupplyChainTracker__InvalidRecipient();
         }
-        
+
         _transfer(msg.sender, consumer, tokenId);
-        
+
         product.currentOwner = consumer;
         product.status = ProductStatus.Sold;
-        
+
         s_productJourney[tokenId].push(
             Checkpoint({
                 actor: msg.sender,
@@ -411,7 +390,7 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 sealIntact: true
             })
         );
-        
+
         emit StatusUpdated(tokenId, ProductStatus.Sold, msg.sender, location);
     }
 
@@ -421,25 +400,22 @@ contract SupplyChainTracker is ERC721, AccessControl {
      * @param tokenId The product ID
      * @param reason Reason for dispute
      */
-    function disputeProduct(uint256 tokenId, string memory reason) 
-        external 
-        productExists(tokenId) 
-    {
+    function disputeProduct(uint256 tokenId, string memory reason) external productExists(tokenId) {
         Product storage product = s_products[tokenId];
-        
+
         // Cannot dispute products that are already sold
         if (product.status == ProductStatus.Sold) {
             revert SupplyChainTracker__CannotDisputeSoldProduct();
         }
-        
+
         // Cannot dispute already disputed products (prevent spam)
         if (product.status == ProductStatus.Disputed) {
             revert SupplyChainTracker__ProductDisputed();
         }
-        
+
         product.status = ProductStatus.Disputed;
         s_isAuthentic[tokenId] = false;
-        
+
         s_productJourney[tokenId].push(
             Checkpoint({
                 actor: msg.sender,
@@ -452,10 +428,10 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 sealIntact: false
             })
         );
-        
+
         emit ProductDisputed(tokenId, msg.sender, reason);
     }
-    
+
     /**
      * @notice Report package tampering with evidence
      * @dev Automatically disputes the product and marks as tampered
@@ -463,32 +439,31 @@ contract SupplyChainTracker is ERC721, AccessControl {
      * @param location Where tamper was detected
      * @param evidence Description of tampering evidence
      */
-    function reportTamper(
-        uint256 tokenId,
-        string memory location,
-        string memory evidence
-    ) external productExists(tokenId) {
+    function reportTamper(uint256 tokenId, string memory location, string memory evidence)
+        external
+        productExists(tokenId)
+    {
         Product storage product = s_products[tokenId];
-        
+
         // Cannot tamper already sold products
         if (product.status == ProductStatus.Sold) {
             revert SupplyChainTracker__CannotDisputeSoldProduct();
         }
-        
+
         // Cannot report tamper twice
         if (product.packageTampered) {
             revert SupplyChainTracker__PackageAlreadyTampered();
         }
-        
+
         // Mark as tampered
         product.packageTampered = true;
         product.tamperTimestamp = block.timestamp;
         product.tamperDetectedBy = msg.sender;
-        
+
         // Automatically dispute the product
         product.status = ProductStatus.Disputed;
         s_isAuthentic[tokenId] = false;
-        
+
         // Add checkpoint
         s_productJourney[tokenId].push(
             Checkpoint({
@@ -502,7 +477,7 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 sealIntact: false
             })
         );
-        
+
         emit PackageTampered(tokenId, msg.sender, block.timestamp, location);
         emit ProductDisputed(tokenId, msg.sender, string.concat("Package tampered: ", evidence));
     }
@@ -544,7 +519,7 @@ contract SupplyChainTracker is ERC721, AccessControl {
     function getTokenIdCounter() external view returns (uint256) {
         return s_tokenIdCounter;
     }
-    
+
     /**
      * @notice Check if a product package has been tampered with
      * @param tokenId The product ID
@@ -552,31 +527,22 @@ contract SupplyChainTracker is ERC721, AccessControl {
      * @return timestamp When tamper was detected (0 if not tampered)
      * @return detectedBy Who detected the tamper (address(0) if not tampered)
      */
-    function getTamperStatus(uint256 tokenId) 
-        external 
-        view 
+    function getTamperStatus(uint256 tokenId)
+        external
+        view
         productExists(tokenId)
-        returns (bool tampered, uint256 timestamp, address detectedBy) 
+        returns (bool tampered, uint256 timestamp, address detectedBy)
     {
         Product storage product = s_products[tokenId];
-        return (
-            product.packageTampered,
-            product.tamperTimestamp,
-            product.tamperDetectedBy
-        );
+        return (product.packageTampered, product.tamperTimestamp, product.tamperDetectedBy);
     }
-    
+
     /**
      * @notice Check if all seals remained intact throughout journey
      * @param tokenId The product ID
      * @return allIntact True if all checkpoints show intact seals
      */
-    function areAllSealsIntact(uint256 tokenId) 
-        external 
-        view 
-        productExists(tokenId)
-        returns (bool allIntact) 
-    {
+    function areAllSealsIntact(uint256 tokenId) external view productExists(tokenId) returns (bool allIntact) {
         Checkpoint[] memory journey = s_productJourney[tokenId];
         for (uint256 i = 0; i < journey.length; i++) {
             if (!journey[i].sealIntact) {
@@ -589,70 +555,69 @@ contract SupplyChainTracker is ERC721, AccessControl {
     /**
      * @notice Required override for AccessControl and ERC721 conflict
      */
-    function supportsInterface(bytes4 interfaceId)
-        public
-        view
-        override(ERC721, AccessControl)
-        returns (bool)
-    {
+    function supportsInterface(bytes4 interfaceId) public view override(ERC721, AccessControl) returns (bool) {
         return super.supportsInterface(interfaceId);
     }
-    
+
     /**
      * @notice Returns the token URI with dynamic metadata based on product status
      * @dev This makes the NFT dynamic - metadata changes as product moves through supply chain
      * @param tokenId The product/NFT ID
      * @return string Base64 encoded JSON metadata
      */
-    function tokenURI(uint256 tokenId) 
-        public 
-        view 
-        override 
-        productExists(tokenId) 
-        returns (string memory) 
-    {
+    function tokenURI(uint256 tokenId) public view override productExists(tokenId) returns (string memory) {
         Product memory product = s_products[tokenId];
-        
+
         // Get status-specific image and color
         (string memory imageFileName, string memory statusColor) = _getStatusVisuals(product.status);
-        
+
         // Build attributes array
         string memory attributes = _buildAttributes(tokenId, product);
-        
+
         // Build complete metadata JSON
         bytes memory json = abi.encodePacked(
-            '{',
-                '"name":"', product.productName, ' #', Strings.toString(tokenId), '",',
-                '"description":"Supply Chain Tracked Product - Batch: ', product.batchNumber, '. ',
-                'Origin: ', product.origin, '. ',
-                'Status: ', _statusToString(product.status), '.",',
-                '"image":"', s_baseImageURI, imageFileName, '",',
-                '"external_url":"https://yourproject.com/product/', Strings.toString(tokenId), '",',
-                '"background_color":"', statusColor, '",',
-                '"attributes":', attributes,
-            '}'
+            "{",
+            '"name":"',
+            product.productName,
+            " #",
+            Strings.toString(tokenId),
+            '",',
+            '"description":"Supply Chain Tracked Product - Batch: ',
+            product.batchNumber,
+            ". ",
+            "Origin: ",
+            product.origin,
+            ". ",
+            "Status: ",
+            _statusToString(product.status),
+            '.",',
+            '"image":"',
+            s_baseImageURI,
+            imageFileName,
+            '",',
+            '"external_url":"https://yourproject.com/product/',
+            Strings.toString(tokenId),
+            '",',
+            '"background_color":"',
+            statusColor,
+            '",',
+            '"attributes":',
+            attributes,
+            "}"
         );
-        
+
         // Encode as base64 and return
-        return string(
-            abi.encodePacked(
-                'data:application/json;base64,',
-                Base64.encode(json)
-            )
-        );
+        return string(abi.encodePacked("data:application/json;base64,", Base64.encode(json)));
     }
-    
+
     /**
      * @notice Update base image URI (admin only)
      * @param newBaseURI New IPFS or HTTP base URI for images
      */
-    function setBaseImageURI(string memory newBaseURI) 
-        external 
-        onlyRole(DEFAULT_ADMIN_ROLE) 
-    {
+    function setBaseImageURI(string memory newBaseURI) external onlyRole(DEFAULT_ADMIN_ROLE) {
         s_baseImageURI = newBaseURI;
     }
-    
+
     /**
      * @notice Get the current base image URI
      * @return string The base URI for NFT images
@@ -671,11 +636,7 @@ contract SupplyChainTracker is ERC721, AccessControl {
      * @param currentStatus Current product status
      * @param newStatus Proposed new status
      */
-    function _validateStatusUpdate(
-        address actor,
-        ProductStatus currentStatus,
-        ProductStatus newStatus
-    ) internal view {
+    function _validateStatusUpdate(address actor, ProductStatus currentStatus, ProductStatus newStatus) internal view {
         // Manufacturer validations
         if (hasRole(MANUFACTURER_ROLE, actor)) {
             // Manufacturer can only update Manufactured products
@@ -688,7 +649,6 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 revert SupplyChainTracker__InvalidStatusTransition();
             }
         }
-        
         // Distributor validations
         else if (hasRole(DISTRIBUTOR_ROLE, actor)) {
             // Distributor can update: InTransitToDistributor -> AtDistributor
@@ -702,12 +662,10 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 if (newStatus != ProductStatus.AtDistributor) {
                     revert SupplyChainTracker__InvalidStatusTransition();
                 }
-            }
-            else {
+            } else {
                 revert SupplyChainTracker__NotAuthorized();
             }
         }
-        
         // Retailer validations
         else if (hasRole(RETAILER_ROLE, actor)) {
             // Retailer can update: InTransitToRetailer -> AtRetailer
@@ -721,27 +679,24 @@ contract SupplyChainTracker is ERC721, AccessControl {
                 if (newStatus != ProductStatus.AtRetailer) {
                     revert SupplyChainTracker__InvalidStatusTransition();
                 }
-            }
-            else {
+            } else {
                 revert SupplyChainTracker__NotAuthorized();
             }
-        }
-        
-        else {
+        } else {
             revert SupplyChainTracker__NotAuthorized();
         }
     }
-    
+
     /**
      * @notice Get status-specific visuals for dynamic NFT
      * @param status The current product status
      * @return imageFileName The image file name for this status
      * @return statusColor The hex color for this status (without #)
      */
-    function _getStatusVisuals(ProductStatus status) 
-        internal 
-        pure 
-        returns (string memory imageFileName, string memory statusColor) 
+    function _getStatusVisuals(ProductStatus status)
+        internal
+        pure
+        returns (string memory imageFileName, string memory statusColor)
     {
         if (status == ProductStatus.Manufactured) {
             return ("manufactured.png", "4CAF50"); // Green
@@ -759,43 +714,55 @@ contract SupplyChainTracker is ERC721, AccessControl {
             return ("disputed.png", "F44336"); // Red
         }
     }
-    
+
     /**
      * @notice Build attributes array for NFT metadata
      * @param tokenId The token ID
      * @param product The product struct
      * @return string JSON array of attributes
      */
-    function _buildAttributes(uint256 tokenId, Product memory product) 
-        internal 
-        view 
-        returns (string memory) 
-    {
+    function _buildAttributes(uint256 tokenId, Product memory product) internal view returns (string memory) {
         // Get tamper status
-        (bool tampered, , ) = this.getTamperStatus(tokenId);
+        (bool tampered,,) = this.getTamperStatus(tokenId);
         bool allSealsIntact = this.areAllSealsIntact(tokenId);
-        
+
         // Get journey length
         uint256 checkpointCount = s_productJourney[tokenId].length;
-        
+
         return string(
             abi.encodePacked(
-                '[',
-                    '{"trait_type":"Status","value":"', _statusToString(product.status), '"},',
-                    '{"trait_type":"Origin","value":"', product.origin, '"},',
-                    '{"trait_type":"Batch Number","value":"', product.batchNumber, '"},',
-                    '{"trait_type":"Authentic","value":"', s_isAuthentic[tokenId] ? 'Yes' : 'No', '"},',
-                    '{"trait_type":"Tampered","value":"', tampered ? 'Yes' : 'No', '"},',
-                    '{"trait_type":"All Seals Intact","value":"', allSealsIntact ? 'Yes' : 'No', '"},',
-                    '{"trait_type":"Checkpoints","value":', Strings.toString(checkpointCount), ',',
-                    '"display_type":"number"},',
-                    '{"trait_type":"Manufacture Date","value":', Strings.toString(product.manufactureDate), ',',
-                    '"display_type":"date"}',
-                ']'
+                "[",
+                '{"trait_type":"Status","value":"',
+                _statusToString(product.status),
+                '"},',
+                '{"trait_type":"Origin","value":"',
+                product.origin,
+                '"},',
+                '{"trait_type":"Batch Number","value":"',
+                product.batchNumber,
+                '"},',
+                '{"trait_type":"Authentic","value":"',
+                s_isAuthentic[tokenId] ? "Yes" : "No",
+                '"},',
+                '{"trait_type":"Tampered","value":"',
+                tampered ? "Yes" : "No",
+                '"},',
+                '{"trait_type":"All Seals Intact","value":"',
+                allSealsIntact ? "Yes" : "No",
+                '"},',
+                '{"trait_type":"Checkpoints","value":',
+                Strings.toString(checkpointCount),
+                ",",
+                '"display_type":"number"},',
+                '{"trait_type":"Manufacture Date","value":',
+                Strings.toString(product.manufactureDate),
+                ",",
+                '"display_type":"date"}',
+                "]"
             )
         );
     }
-    
+
     /**
      * @notice Convert ProductStatus enum to string
      * @param status The product status

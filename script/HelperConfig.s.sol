@@ -3,7 +3,6 @@ pragma solidity ^0.8.20;
 
 import {Script, console} from "forge-std/Script.sol";
 
-
 contract HelperConfig is Script {
     /*//////////////////////////////////////////////////////////////
                                  ERRORS
@@ -23,8 +22,7 @@ contract HelperConfig is Script {
     /*//////////////////////////////////////////////////////////////
                             STATE VARIABLES
     //////////////////////////////////////////////////////////////*/
-    uint256 constant DEFAULT_ANVIL_PRIVATE_KEY =
-        0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80;
+    uint256 constant DEFAULT_ANVIL_PRIVATE_KEY = 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80;
 
     // Default Anvil addresses derived from default mnemonic
     address constant ANVIL_DEFAULT_ACCOUNT = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
@@ -47,7 +45,6 @@ contract HelperConfig is Script {
         }
     }
 
-    
     function getSepoliaConfig() public view returns (NetworkConfig memory) {
         NetworkConfig memory sepoliaConfig = NetworkConfig({
             manufacturer: vm.envOr("SEPOLIA_MANUFACTURER", address(0)),
@@ -59,7 +56,6 @@ contract HelperConfig is Script {
         return sepoliaConfig;
     }
 
-    
     function getMainnetConfig() public view returns (NetworkConfig memory) {
         NetworkConfig memory mainnetConfig = NetworkConfig({
             manufacturer: vm.envOr("MAINNET_MANUFACTURER", address(0)),
@@ -71,7 +67,6 @@ contract HelperConfig is Script {
         return mainnetConfig;
     }
 
-    
     function getOrCreateAnvilConfig() public view returns (NetworkConfig memory) {
         // If already set, return existing config
         if (activeNetworkConfig.manufacturer != address(0)) {
@@ -93,12 +88,10 @@ contract HelperConfig is Script {
         return anvilConfig;
     }
 
-    
     function getActiveNetworkConfig() public view returns (NetworkConfig memory) {
         return activeNetworkConfig;
     }
 
-   
     function getNetworkName() public view returns (string memory) {
         if (block.chainid == 11155111) {
             return "Sepolia";

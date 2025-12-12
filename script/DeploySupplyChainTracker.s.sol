@@ -5,7 +5,6 @@ import {Script, console} from "forge-std/Script.sol";
 import {SupplyChainTracker} from "../src/SupplyChainTracker.sol";
 import {HelperConfig} from "./HelperConfig.s.sol";
 
-
 contract DeploySupplyChain is Script {
     function run() external returns (SupplyChainTracker, HelperConfig) {
         HelperConfig helperConfig = new HelperConfig();
